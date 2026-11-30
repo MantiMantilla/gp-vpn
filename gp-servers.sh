@@ -90,8 +90,12 @@ gp_clear_stale_gateway_routes() {
   stale=$(gp_stale_gateway_routes "$1")
   [ -n "$stale" ] || return 0
   echo "[*] Found a stale route to $1 left by an earlier tunnel; removing it..."
-  if grep -q 'gp-tunnel unroute' "$helper" 2>/dev/null && sudo -n "$helper" unroute "$1"; then
-    return 0
+  if grep -q 'gp-tunnel unroute' "$helper" 2>/dev/null; then
+    sudo -n "$helper" unroute "$1" && return 0
+  elif [ -x "$helper" ]; then
+    echo "[!] The installed gp-tunnel helper predates passwordless route cleanup," >&2
+    echo "    so this needs your sudo password. Reinstall it once to fix that:" >&2
+    echo "    sudo GP_SERVERS=\"\$GP_SERVERS\" $(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/install-privileged.sh" >&2
   fi
   for ip in $stale; do
     sudo route -n delete -host "$ip" >/dev/null ||

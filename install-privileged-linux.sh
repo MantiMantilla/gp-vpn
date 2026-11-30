@@ -14,7 +14,7 @@
 # Installs:
 #   /usr/local/sbin/gp-tunnel        root-owned tunnel helper (hardcoded flags)
 #   /usr/local/sbin/gp-vpnc-script   root-owned copy of vpnc-script
-#   /usr/local/sbin/gp-hipreport.sh  root-owned HIP report script
+#   /usr/local/sbin/gp-hipreport.sh  root-owned copy of openconnect's hipreport.sh
 #   /etc/sudoers.d/gp-tunnel         NOPASSWD rule scoped to gp-tunnel only
 set -euo pipefail
 
@@ -61,11 +61,18 @@ else
   echo "    If routing/DNS misbehave, install the 'vpnc-scripts' package."
 fi
 
-if [ -f "$SRC/gp-hipreport.sh" ]; then
-  echo "[*] Installing root-owned HIP report script..."
-  install -o root -g root -m 0755 "$SRC/gp-hipreport.sh" /usr/local/sbin/gp-hipreport.sh
+# openconnect ships hipreport.sh; where depends on the distro. A hipreport.sh
+# placed next to this installer is the last resort.
+HIP_SRC=""
+for cand in /usr/libexec/openconnect/hipreport.sh /usr/lib/openconnect/hipreport.sh \
+            /usr/local/libexec/openconnect/hipreport.sh "$SRC/hipreport.sh"; do
+  [ -f "$cand" ] && { HIP_SRC="$cand"; break; }
+done
+if [ -n "$HIP_SRC" ]; then
+  echo "[*] Installing root-owned copy of the HIP report script (from $HIP_SRC)..."
+  install -o root -g root -m 0755 "$HIP_SRC" /usr/local/sbin/gp-hipreport.sh
 else
-  echo "[i] No gp-hipreport.sh found; HIP report will not be submitted."
+  echo "[i] openconnect's hipreport.sh not found; HIP report will not be submitted."
 fi
 
 echo "[*] Installing scoped NOPASSWD sudoers rule for $REAL_USER..."
