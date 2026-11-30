@@ -17,6 +17,18 @@
 # You should have received a copy of the GNU General Public License
 # along with this program; if not, write to the Free Software
 # Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
+# The full license text is in LICENSES/GPL-2.0.txt.
+#
+# MODIFIED for gp-vpn, September to November 2026: a changed copy of the
+# vpnc-script shipped with openconnect 9.21 (Homebrew). Changes (see git history
+# for the full diff):
+#   - networksetup DNS calls are skipped when there is no active network
+#     service, instead of erroring.
+#   - Darwin: internal DNS servers are no longer prepended to the physical
+#     interface's resolvers (they caused ~60s lookup timeouts); a GlobalProtect
+#     0.0.0.0/0 split-include is treated as a full tunnel.
+#   - The gateway host route is replaced on connect and deleted by destination
+#     only on disconnect, so a network change can't leave a stale route behind.
 #
 ################
 #

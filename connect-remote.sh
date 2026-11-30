@@ -67,7 +67,7 @@ if [ "$ACTION" = install ]; then
   RTMP=$(ssh_run 'mktemp -d /tmp/gp-vpn.XXXXXXXX')
   # gp-vpnc-script is deliberately not shipped: it is the macOS-patched copy.
   # The remote installer picks up the distro's own vpnc-script instead.
-  tar -cf - -C "$DIR" gp-tunnel-linux install-privileged-linux.sh gp-hipreport.sh gp-servers.sh \
+  tar -cf - -C "$DIR" gp-tunnel-linux install-privileged-linux.sh gp-servers.sh \
     | ssh_run "tar -xf - -C $RTMP"
   echo "[*] Running the one-time privileged installer (remote sudo password may be needed)..."
   ssh -t ${SSH_OPTS[@]+"${SSH_OPTS[@]}"} "$TARGET" \

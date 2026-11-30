@@ -97,8 +97,8 @@ the one-time installer on that host (it needs `openconnect`, and the
 ```
 
 That copies [`gp-tunnel-linux`](gp-tunnel-linux),
-[`install-privileged-linux.sh`](install-privileged-linux.sh) and the HIP script
-over, and installs the same root-owned-helper + scoped `NOPASSWD` sudoers
+[`install-privileged-linux.sh`](install-privileged-linux.sh) and
+[`gp-servers.sh`](gp-servers.sh) over, and installs the same root-owned-helper + scoped `NOPASSWD` sudoers
 arrangement used on the Mac, with the same `GP_SERVERS` allowlist. It asks for
 the remote sudo password once.
 
@@ -154,3 +154,14 @@ a second openconnect over the first.
   removed automatically).
 - This tool only works if your Chrome profile already has a valid Okta
   session; it does not bypass or attack SSO in any way.
+
+## Third-party code
+
+[`gp-vpnc-script`](gp-vpnc-script) is a **modified** copy of the `vpnc-script`
+shipped with [openconnect](https://www.infradead.org/openconnect/) 9.21 (its
+header lists the changes). It keeps its original license, GPL-2.0-or-later; see
+[`LICENSES/GPL-2.0.txt`](LICENSES/GPL-2.0.txt). The other scripts run it as a
+separate program and are not derived from it.
+
+The HIP report script is not bundled: the installers copy the `hipreport.sh`
+that openconnect itself installs.
