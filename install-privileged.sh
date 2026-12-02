@@ -5,6 +5,11 @@
 # (or GP_SERVER=vpn.example.com for a single gateway). Every listed gateway is
 # baked into the helper's allowlist; re-run this to add or remove one.
 #
+# To add gateways later without re-running this, also trust their domain:
+#   sudo GP_SERVERS="$GP_SERVERS" GP_SERVER_DOMAINS=example.com ./install-privileged.sh
+# The helper then accepts any hostname under example.com, so a new gateway
+# only needs adding to GP_SERVERS.
+#
 # Installs:
 #   /usr/local/sbin/gp-tunnel        root-owned tunnel helper (hardcoded flags)
 #   /usr/local/sbin/gp-vpnc-script   root-owned copy of vpnc-script
@@ -20,6 +25,7 @@ SRC="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=gp-servers.sh
 . "$SRC/gp-servers.sh"
 HOSTS="$(gp_server_hosts)" || exit 1
+DOMAINS="$(gp_server_domains)" || exit 1
 VPNC_SRC="/opt/homebrew/etc/vpnc/vpnc-script"
 OC="/opt/homebrew/bin/openconnect"
 
@@ -28,8 +34,9 @@ OC="/opt/homebrew/bin/openconnect"
 
 mkdir -p /usr/local/sbin
 
-echo "[*] Installing root-owned tunnel helper (gateways: $HOSTS)..."
-sed "s/__GP_SERVERS__/$HOSTS/" "$SRC/gp-tunnel" > "$SRC/.gp-tunnel.tmp"
+echo "[*] Installing root-owned tunnel helper (gateways: $HOSTS${DOMAINS:+; plus any host under $DOMAINS})..."
+sed -e "s/__GP_SERVERS__/$HOSTS/" -e "s/__GP_SERVER_DOMAINS__/$DOMAINS/" \
+  "$SRC/gp-tunnel" > "$SRC/.gp-tunnel.tmp"
 install -o root -g wheel -m 0755 "$SRC/.gp-tunnel.tmp" /usr/local/sbin/gp-tunnel
 rm -f "$SRC/.gp-tunnel.tmp"
 

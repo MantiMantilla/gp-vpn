@@ -59,6 +59,23 @@ gp_server_hosts() {
   printf '%s\n' "$hosts"
 }
 
+# GP_SERVER_DOMAINS (optional, comma-separated) names domains the root helper
+# trusts wholesale: any gateway under them can be added to GP_SERVERS without
+# reinstalling the helper. Prints them lowercased and comma-separated, after
+# checking each is a plain multi-label domain.
+gp_server_domains() {
+  local d out=""
+  while read -r d; do
+    d="${d#\*}"; d="${d#.}"   # accept *.example.com and .example.com too
+    if ! printf '%s\n' "$d" | grep -Eq '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$'; then
+      echo "[!] '$d' is not a plain domain like example.com (in GP_SERVER_DOMAINS)" >&2
+      return 1
+    fi
+    out="${out:+$out,}$d"
+  done < <(printf '%s\n' "${GP_SERVER_DOMAINS:-}" | tr ', ' '\n\n' | sed '/^$/d' | tr 'A-Z' 'a-z')
+  printf '%s\n' "$out"
+}
+
 # --- Stale gateway routes (macOS) --------------------------------------------
 # A tunnel pins a host route to its gateway via the LAN router. If openconnect
 # dies without its teardown (sleep, crash, kill) or the Mac changes networks

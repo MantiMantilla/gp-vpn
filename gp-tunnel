@@ -6,7 +6,8 @@
 # and one optional argument:
 #
 #   gp-tunnel [GATEWAY]   connect; GATEWAY must be one of the hostnames baked
-#                         into the allowlist below (default: the first one)
+#                         into the allowlist below, or a hostname under one of
+#                         the trusted domains (default: the first hostname)
 #   gp-tunnel stop        disconnect the tunnel this helper started
 #   gp-tunnel unroute [GATEWAY]
 #                         remove a host route to GATEWAY left behind by an
@@ -19,6 +20,10 @@ set -euo pipefail
 OPENCONNECT="/opt/homebrew/bin/openconnect"
 VPNC_SCRIPT="/usr/local/sbin/gp-vpnc-script"   # root-owned copy
 SERVERS="__GP_SERVERS__"   # allowlist baked in by install-privileged.sh; first is default
+# Trusted domains baked in by install-privileged.sh (may be empty): any gateway
+# hostname under one of them is allowed too, so adding a gateway there needs
+# no reinstall.
+DOMAINS="__GP_SERVER_DOMAINS__"
 PID_FILE="/var/run/gp-tunnel.pid"
 
 case "$#:${1:-}" in
@@ -28,14 +33,25 @@ esac
 ARG="${1:-}"
 
 IFS=, read -r -a ALLOWED <<< "$SERVERS"
-# The allowlisted hostname equal to $1, or the default one when $1 is empty.
+IFS=, read -r -a ALLOWED_DOMAINS <<< "$DOMAINS"
+# A strictly well-formed DNS name: dot-separated labels of letters, digits and
+# inner hyphens. Nothing that could be read as an openconnect option.
+HOST_RE='^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$'
+# The allowlisted hostname equal to $1, a well-formed hostname under one of
+# the trusted domains, or the default one when $1 is empty.
 pick_server() {
-  local s
+  local s d want
   if [ -z "$1" ]; then printf '%s\n' "${ALLOWED[0]}"; return 0; fi
   for s in "${ALLOWED[@]}"; do
     if [ "$s" = "$1" ]; then printf '%s\n' "$s"; return 0; fi
   done
-  echo "gp-tunnel: '$1' is not an installed gateway (allowed: $SERVERS)" >&2
+  want=$(printf '%s' "$1" | tr 'A-Z' 'a-z')
+  if [[ "$want" =~ $HOST_RE ]]; then
+    for d in ${ALLOWED_DOMAINS[@]+"${ALLOWED_DOMAINS[@]}"}; do
+      case "$want" in *."$d") printf '%s\n' "$want"; return 0 ;; esac
+    done
+  fi
+  echo "gp-tunnel: '$1' is not an installed gateway (allowed: $SERVERS${DOMAINS:+, or any host under $DOMAINS})" >&2
   return 64
 }
 
@@ -112,4 +128,4 @@ exec "$OPENCONNECT" \
   --usergroup=gateway:prelogin-cookie \
   --passwd-on-stdin \
   ${SCRIPT_ARG[@]+"${SCRIPT_ARG[@]}"} \
-  "$SERVER" < <(printf '%s\n' "$GP_COOKIE")
+  -- "$SERVER" < <(printf '%s\n' "$GP_COOKIE")
