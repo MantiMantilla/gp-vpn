@@ -450,15 +450,50 @@ else # use route command
 		netstat -r -n | awk '/:/ { next; } /link#/ { next; } /^(default|0\.0\.0\.0([[:space:]]|\/0))/ { print $2; exit; } /[[:space:]]'"$TUNDEV"'([[:space:]]|$)/ { next; }'
 	}
 
+	get_physical_default_gw() {
+		# The gateway of a default route that does NOT go through the
+		# tunnel. get_default_gw returns the first default route, which
+		# once the tunnel is up is the tunnel's own (its TUNDEV filter
+		# comes after the default match, so it never applies to it).
+		# macOS keeps an interface-scoped default (flag I) for the
+		# physical interface even after the unscoped one is replaced, and
+		# after a network change it is the new router, so prefer a live
+		# one; fall back to the LAN gateway saved when the tunnel took
+		# over the default route.
+		GW=`netstat -r -n | awk -v tun="$TUNDEV" -v vip="$INTERNAL_IP4_ADDRESS" '
+			/:/ { next; } /link#/ { next; }
+			tun != "" && $4 == tun { next; }
+			vip != "" && $2 == vip { next; }
+			/^(default|0\.0\.0\.0([[:space:]]|\/0))/ { print $2; exit; }'`
+		if [ -z "$GW" ] && [ -s "$DEFAULT_ROUTE_FILE" ]; then
+			GW=`cat "$DEFAULT_ROUTE_FILE"`
+		fi
+		echo "$GW"
+	}
+
 	set_vpngateway_route() {
 		# Unlike with iproute2, there is no way to determine which current
-		# route(s) match the VPN gateway, so we simply find a default
-		# route and use its gateway.
+		# route(s) match the VPN gateway, so we simply find a physical
+		# default route and use its gateway.
+		#
+		# This also runs before every reconnect attempt (rekey, or after
+		# sleep), when the default route already points into the tunnel.
+		# Pinning the gateway through the tunnel would make every
+		# reconnect, and the final logout, unreachable — so never use a
+		# tunnel route, and if no physical gateway can be found, keep
+		# whatever host route is already there.
 		case "$VPNGATEWAY" in
-		*:*)	route $route_syntax_del $route_syntax_inet6_host "$VPNGATEWAY" >/dev/null 2>&1
-			route add $route_syntax_inet6_host "$VPNGATEWAY" $route_syntax_gw "`get_ipv6_default_gw`";;
-		*)	route $route_syntax_del -host "$VPNGATEWAY" >/dev/null 2>&1
-			route add -host "$VPNGATEWAY" $route_syntax_gw "`get_default_gw`";;
+		*:*)	V6GW="`get_ipv6_default_gw`"
+			[ -n "$V6GW" ] || return 0
+			route $route_syntax_del $route_syntax_inet6_host "$VPNGATEWAY" >/dev/null 2>&1
+			route add $route_syntax_inet6_host "$VPNGATEWAY" $route_syntax_gw "$V6GW";;
+		*)	V4GW="`get_physical_default_gw`"
+			if [ -z "$V4GW" ]; then
+				echo "no physical default route; keeping the existing route to $VPNGATEWAY" >&2
+				return 0
+			fi
+			route $route_syntax_del -host "$VPNGATEWAY" >/dev/null 2>&1
+			route add -host "$VPNGATEWAY" $route_syntax_gw "$V4GW";;
 		esac
 	}
 
