@@ -62,6 +62,18 @@ an allowlist), a copy of `vpnc-script`, and a `sudoers.d` rule that lets your
 user run only that one helper without a password. Re-run it whenever you add
 or remove a gateway.
 
+If your gateways all live under one domain you trust, bake that domain in too
+and you won't need to reinstall to add one: the helper then also accepts any
+hostname under it, so a new gateway only has to go into `GP_SERVERS`.
+
+```bash
+export GP_SERVER_DOMAINS="example.com"
+sudo GP_SERVERS="$GP_SERVERS" GP_SERVER_DOMAINS="$GP_SERVER_DOMAINS" ./install-privileged.sh
+```
+
+The tradeoff: anything running as your user can then point the root helper
+at any host under that domain, not just the ones you listed.
+
 ## Usage
 
 ```bash
@@ -140,7 +152,9 @@ a second openconnect over the first.
 - The privileged helper only ever takes a username and a short-lived SAML
   cookie on stdin; all `openconnect` flags are hardcoded in the root-owned
   copy, and the gateway can only be chosen from the allowlist baked in at
-  install time, not user-controllable beyond that. Its `unroute` mode only
+  install time, not user-controllable beyond that. With `GP_SERVER_DOMAINS`
+  (macOS helper only), that allowlist also covers any strictly well-formed
+  hostname under the baked-in domains. Its `unroute` mode only
   deletes host routes to an allowlisted gateway, and only while no tunnel is
   up. The Linux helper
   additionally accepts one literal mode word (`foreground`/`background`/`stop`)
